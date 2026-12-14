@@ -1,0 +1,569 @@
+# =====================================================================
+#  TEMPERATURE DI CASA · stile RIEPILOGO
+#  media della casa, il più caldo e il più freddo + grafico per stanza
+#  di Ladysman183 - gratis su github.com/ladysman183/ha-card-temperature
+#
+#  Requisiti HACS: Mushroom, button-card, card-mod, browser_mod, mini-graph-card
+#
+#  COSA CAMBIARE (Cmd/Ctrl + F nell'editor -> "Sostituisci tutto"):
+#   - sensor.esterno_temperatura       -> la tua temperatura esterna
+#   - sensor.portico_                  -> il "nome" dei tuoi sensori, es. sensor.salotto_
+#     (idem per veranda_, ingresso_, caldaia_, quadro_elettrico_,
+#      giardino_, taverna_, corridoio_)
+#     ogni stanza ha _temperatura, _umidita, _batteria
+#   - i nomi delle stanze (Portico, Veranda, Ingresso...) -> i nomi delle tue stanze
+#  Se un sensore non ha umidita' o batteria, la card lo mostra vuoto.
+# =====================================================================
+type: custom:mushroom-template-card
+primary: Temperatura
+secondary: Esterno {{ states('sensor.esterno_temperatura') | float(0) | round(1) }} °C
+icon: mdi:home-thermometer
+icon_color: orange
+tap_action:
+  action: fire-dom-event
+  browser_mod:
+    service: browser_mod.popup
+    data:
+      title: Temperatura
+      size: wide
+      dismissable: true
+      style: |
+        --popup-border-radius: 28px;
+        --primary-text-color: #fff;
+        --secondary-text-color: #cfd8dc;
+      card_mod:
+        style:
+          ha-dialog$: |
+            :host {
+              --ha-dialog-surface-background: rgba(38,40,46,.96);
+              --ha-card-background: transparent;
+              --mdc-theme-surface: rgba(38,40,46,.96);
+              --popup-background-color: rgba(38,40,46,.96);
+              --primary-text-color: #fff;
+              --secondary-text-color: #cfd8dc;
+              --ha-dialog-scrim-backdrop-filter: blur(8px);
+              color: #fff;
+            }
+            .mdc-dialog__surface, .mdc-dialog .mdc-dialog__surface {
+              background-color: rgba(38,40,46,.96) !important;
+            }
+      content:
+        type: vertical-stack
+        cards:
+        - type: custom:button-card
+          show_icon: false
+          show_name: false
+          show_state: false
+          triggers_update: all
+          tap_action:
+            action: none
+          styles:
+            card:
+            - background: transparent
+            - box-shadow: none
+            - border: none
+            - padding: 0
+            grid:
+            - grid-template-areas: '"g"'
+            - grid-template-columns: minmax(0,1fr)
+            custom_fields:
+              g:
+              - grid-area: g
+          custom_fields:
+            g: |
+              [[[
+                const S = [
+                  {n:'Esterno', t:'sensor.esterno_temperatura'},
+                  {n:'Portico', t:'sensor.portico_temperatura', h:'sensor.portico_umidita', b:'sensor.portico_batteria'},
+                  {n:'Veranda', t:'sensor.veranda_temperatura', h:'sensor.veranda_umidita', b:'sensor.veranda_batteria'},
+                  {n:'Ingresso', t:'sensor.ingresso_temperatura', h:'sensor.ingresso_umidita', b:'sensor.ingresso_batteria'},
+                  {n:'Caldaia', t:'sensor.caldaia_temperatura', h:'sensor.caldaia_umidita', b:'sensor.caldaia_batteria'},
+                  {n:'Quadro elettrico', t:'sensor.quadro_elettrico_temperatura', h:'sensor.quadro_elettrico_umidita', b:'sensor.quadro_elettrico_batteria'},
+                  {n:'Giardino', t:'sensor.giardino_temperatura', h:'sensor.giardino_umidita', b:'sensor.giardino_batteria'},
+                  {n:'Taverna', t:'sensor.taverna_temperatura', h:'sensor.taverna_umidita', b:'sensor.taverna_batteria'},
+                  {n:'Corridoio', t:'sensor.corridoio_temperatura', h:'sensor.corridoio_umidita', b:'sensor.corridoio_batteria'}
+                ];
+                const v = id => { const s = id ? states[id] : null; if (!s || ['unavailable','unknown'].includes(s.state)) return null; const n = parseFloat(s.state); return isNaN(n) ? null : n; };
+                const col = t => t < 12 ? '33,150,243' : t < 18 ? '0,188,212' : t < 22 ? '255,193,7' : t < 26 ? '255,112,67' : '244,67,54';
+                const bc = b => b <= 20 ? '244,67,54' : b <= 50 ? '255,193,7' : '76,175,80';
+                const rows = S.map(x => ({x, t:v(x.t)})).filter(r => r.t !== null);
+                if (!rows.length) return '<div style="color:#fff;padding:12px">Nessun dato disponibile</div>';
+                const avg = rows.reduce((a,r) => a + r.t, 0) / rows.length;
+                const hot = rows.reduce((a,r) => r.t > a.t ? r : a), cold = rows.reduce((a,r) => r.t < a.t ? r : a);
+                const box = (lab,val,sub,bg) => `<div style="flex:1 1 140px;border-radius:26px;padding:14px 18px;background:${bg};color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.25)"><div style="font-size:12px;opacity:.85;letter-spacing:.06em;text-transform:uppercase">${lab}</div><div style="font-size:34px;font-weight:700;line-height:1.15">${val}</div><div style="font-size:13px;opacity:.9">${sub}</div></div>`;
+                return `<div style="display:flex;flex-wrap:wrap;gap:12px">`
+                  + box('Media casa', avg.toFixed(1)+'°', rows.length+' sensori attivi', 'linear-gradient(135deg,#6a1b9a,#ab47bc)')
+                  + box('Il più caldo', hot.t.toFixed(1)+'°', hot.x.n, 'linear-gradient(135deg,#d84315,#ffb300)')
+                  + box('Il più freddo', cold.t.toFixed(1)+'°', cold.x.n, 'linear-gradient(135deg,#1565c0,#4fc3f7)')
+                  + `</div>`;
+              ]]]
+        - type: grid
+          columns: 3
+          square: false
+          cards:
+          - type: custom:mini-graph-card
+            name: Esterno
+            icon: mdi:thermometer-lines
+            entities:
+            - entity: sensor.esterno_temperatura
+              name: Temperatura
+              color: '#ffffff'
+              show_fill: true
+            hours_to_show: 48
+            points_per_hour: 2
+            line_width: 3
+            smoothing: true
+            animate: true
+            height: 110
+            show:
+              legend: false
+              labels: false
+              points: false
+              extrema: true
+              average: true
+              fill: fade
+            card_mod:
+              style: |
+                {% set t = states('sensor.esterno_temperatura') | float(-99) %}
+                {% if t == -99 %}{% set g = '#37474f,#607d8b' %}
+                {% elif t < 12 %}{% set g = '#1565c0,#4fc3f7' %}
+                {% elif t < 18 %}{% set g = '#00838f,#4dd0e1' %}
+                {% elif t < 22 %}{% set g = '#f57f17,#ffb300' %}
+                {% elif t < 26 %}{% set g = '#e64a19,#ff8a65' %}
+                {% else %}{% set g = '#b71c1c,#ff5252' %}
+                {% endif %}
+                ha-card {
+                  background: linear-gradient(135deg, {{ g }});
+                  border: none;
+                  border-radius: 26px;
+                  box-shadow: 0 6px 18px rgba(0,0,0,.28);
+                  color: #fff;
+                  --primary-text-color: #fff;
+                  --secondary-text-color: rgba(255,255,255,.85);
+                  --mini-graph-icon-color: #fff;
+                }
+          - type: custom:mini-graph-card
+            name: Portico
+            icon: mdi:thermometer-lines
+            entities:
+            - entity: sensor.portico_temperatura
+              name: Temperatura
+              color: '#ffffff'
+              show_fill: true
+            - entity: sensor.portico_umidita
+              name: Umidità
+              color: rgba(255,255,255,.55)
+              y_axis: secondary
+              show_fill: false
+            hours_to_show: 48
+            points_per_hour: 2
+            line_width: 3
+            smoothing: true
+            animate: true
+            height: 110
+            show:
+              legend: false
+              labels: false
+              points: false
+              extrema: true
+              average: true
+              fill: fade
+            card_mod:
+              style: |
+                {% set t = states('sensor.portico_temperatura') | float(-99) %}
+                {% if t == -99 %}{% set g = '#37474f,#607d8b' %}
+                {% elif t < 12 %}{% set g = '#1565c0,#4fc3f7' %}
+                {% elif t < 18 %}{% set g = '#00838f,#4dd0e1' %}
+                {% elif t < 22 %}{% set g = '#f57f17,#ffb300' %}
+                {% elif t < 26 %}{% set g = '#e64a19,#ff8a65' %}
+                {% else %}{% set g = '#b71c1c,#ff5252' %}
+                {% endif %}
+                ha-card {
+                  background: linear-gradient(135deg, {{ g }});
+                  border: none;
+                  border-radius: 26px;
+                  box-shadow: 0 6px 18px rgba(0,0,0,.28);
+                  color: #fff;
+                  --primary-text-color: #fff;
+                  --secondary-text-color: rgba(255,255,255,.85);
+                  --mini-graph-icon-color: #fff;
+                }
+          - type: custom:mini-graph-card
+            name: Veranda
+            icon: mdi:thermometer-lines
+            entities:
+            - entity: sensor.veranda_temperatura
+              name: Temperatura
+              color: '#ffffff'
+              show_fill: true
+            - entity: sensor.veranda_umidita
+              name: Umidità
+              color: rgba(255,255,255,.55)
+              y_axis: secondary
+              show_fill: false
+            hours_to_show: 48
+            points_per_hour: 2
+            line_width: 3
+            smoothing: true
+            animate: true
+            height: 110
+            show:
+              legend: false
+              labels: false
+              points: false
+              extrema: true
+              average: true
+              fill: fade
+            card_mod:
+              style: |
+                {% set t = states('sensor.veranda_temperatura') | float(-99) %}
+                {% if t == -99 %}{% set g = '#37474f,#607d8b' %}
+                {% elif t < 12 %}{% set g = '#1565c0,#4fc3f7' %}
+                {% elif t < 18 %}{% set g = '#00838f,#4dd0e1' %}
+                {% elif t < 22 %}{% set g = '#f57f17,#ffb300' %}
+                {% elif t < 26 %}{% set g = '#e64a19,#ff8a65' %}
+                {% else %}{% set g = '#b71c1c,#ff5252' %}
+                {% endif %}
+                ha-card {
+                  background: linear-gradient(135deg, {{ g }});
+                  border: none;
+                  border-radius: 26px;
+                  box-shadow: 0 6px 18px rgba(0,0,0,.28);
+                  color: #fff;
+                  --primary-text-color: #fff;
+                  --secondary-text-color: rgba(255,255,255,.85);
+                  --mini-graph-icon-color: #fff;
+                }
+          - type: custom:mini-graph-card
+            name: Ingresso
+            icon: mdi:thermometer-lines
+            entities:
+            - entity: sensor.ingresso_temperatura
+              name: Temperatura
+              color: '#ffffff'
+              show_fill: true
+            - entity: sensor.ingresso_umidita
+              name: Umidità
+              color: rgba(255,255,255,.55)
+              y_axis: secondary
+              show_fill: false
+            hours_to_show: 48
+            points_per_hour: 2
+            line_width: 3
+            smoothing: true
+            animate: true
+            height: 110
+            show:
+              legend: false
+              labels: false
+              points: false
+              extrema: true
+              average: true
+              fill: fade
+            card_mod:
+              style: |
+                {% set t = states('sensor.ingresso_temperatura') | float(-99) %}
+                {% if t == -99 %}{% set g = '#37474f,#607d8b' %}
+                {% elif t < 12 %}{% set g = '#1565c0,#4fc3f7' %}
+                {% elif t < 18 %}{% set g = '#00838f,#4dd0e1' %}
+                {% elif t < 22 %}{% set g = '#f57f17,#ffb300' %}
+                {% elif t < 26 %}{% set g = '#e64a19,#ff8a65' %}
+                {% else %}{% set g = '#b71c1c,#ff5252' %}
+                {% endif %}
+                ha-card {
+                  background: linear-gradient(135deg, {{ g }});
+                  border: none;
+                  border-radius: 26px;
+                  box-shadow: 0 6px 18px rgba(0,0,0,.28);
+                  color: #fff;
+                  --primary-text-color: #fff;
+                  --secondary-text-color: rgba(255,255,255,.85);
+                  --mini-graph-icon-color: #fff;
+                }
+          - type: custom:mini-graph-card
+            name: Caldaia
+            icon: mdi:thermometer-lines
+            entities:
+            - entity: sensor.caldaia_temperatura
+              name: Temperatura
+              color: '#ffffff'
+              show_fill: true
+            - entity: sensor.caldaia_umidita
+              name: Umidità
+              color: rgba(255,255,255,.55)
+              y_axis: secondary
+              show_fill: false
+            hours_to_show: 48
+            points_per_hour: 2
+            line_width: 3
+            smoothing: true
+            animate: true
+            height: 110
+            show:
+              legend: false
+              labels: false
+              points: false
+              extrema: true
+              average: true
+              fill: fade
+            card_mod:
+              style: |
+                {% set t = states('sensor.caldaia_temperatura') | float(-99) %}
+                {% if t == -99 %}{% set g = '#37474f,#607d8b' %}
+                {% elif t < 12 %}{% set g = '#1565c0,#4fc3f7' %}
+                {% elif t < 18 %}{% set g = '#00838f,#4dd0e1' %}
+                {% elif t < 22 %}{% set g = '#f57f17,#ffb300' %}
+                {% elif t < 26 %}{% set g = '#e64a19,#ff8a65' %}
+                {% else %}{% set g = '#b71c1c,#ff5252' %}
+                {% endif %}
+                ha-card {
+                  background: linear-gradient(135deg, {{ g }});
+                  border: none;
+                  border-radius: 26px;
+                  box-shadow: 0 6px 18px rgba(0,0,0,.28);
+                  color: #fff;
+                  --primary-text-color: #fff;
+                  --secondary-text-color: rgba(255,255,255,.85);
+                  --mini-graph-icon-color: #fff;
+                }
+          - type: custom:mini-graph-card
+            name: Quadro elettrico
+            icon: mdi:thermometer-lines
+            entities:
+            - entity: sensor.quadro_elettrico_temperatura
+              name: Temperatura
+              color: '#ffffff'
+              show_fill: true
+            - entity: sensor.quadro_elettrico_umidita
+              name: Umidità
+              color: rgba(255,255,255,.55)
+              y_axis: secondary
+              show_fill: false
+            hours_to_show: 48
+            points_per_hour: 2
+            line_width: 3
+            smoothing: true
+            animate: true
+            height: 110
+            show:
+              legend: false
+              labels: false
+              points: false
+              extrema: true
+              average: true
+              fill: fade
+            card_mod:
+              style: |
+                {% set t = states('sensor.quadro_elettrico_temperatura') | float(-99) %}
+                {% if t == -99 %}{% set g = '#37474f,#607d8b' %}
+                {% elif t < 12 %}{% set g = '#1565c0,#4fc3f7' %}
+                {% elif t < 18 %}{% set g = '#00838f,#4dd0e1' %}
+                {% elif t < 22 %}{% set g = '#f57f17,#ffb300' %}
+                {% elif t < 26 %}{% set g = '#e64a19,#ff8a65' %}
+                {% else %}{% set g = '#b71c1c,#ff5252' %}
+                {% endif %}
+                ha-card {
+                  background: linear-gradient(135deg, {{ g }});
+                  border: none;
+                  border-radius: 26px;
+                  box-shadow: 0 6px 18px rgba(0,0,0,.28);
+                  color: #fff;
+                  --primary-text-color: #fff;
+                  --secondary-text-color: rgba(255,255,255,.85);
+                  --mini-graph-icon-color: #fff;
+                }
+          - type: custom:mini-graph-card
+            name: Giardino
+            icon: mdi:thermometer-lines
+            entities:
+            - entity: sensor.giardino_temperatura
+              name: Temperatura
+              color: '#ffffff'
+              show_fill: true
+            - entity: sensor.giardino_umidita
+              name: Umidità
+              color: rgba(255,255,255,.55)
+              y_axis: secondary
+              show_fill: false
+            hours_to_show: 48
+            points_per_hour: 2
+            line_width: 3
+            smoothing: true
+            animate: true
+            height: 110
+            show:
+              legend: false
+              labels: false
+              points: false
+              extrema: true
+              average: true
+              fill: fade
+            card_mod:
+              style: |
+                {% set t = states('sensor.giardino_temperatura') | float(-99) %}
+                {% if t == -99 %}{% set g = '#37474f,#607d8b' %}
+                {% elif t < 12 %}{% set g = '#1565c0,#4fc3f7' %}
+                {% elif t < 18 %}{% set g = '#00838f,#4dd0e1' %}
+                {% elif t < 22 %}{% set g = '#f57f17,#ffb300' %}
+                {% elif t < 26 %}{% set g = '#e64a19,#ff8a65' %}
+                {% else %}{% set g = '#b71c1c,#ff5252' %}
+                {% endif %}
+                ha-card {
+                  background: linear-gradient(135deg, {{ g }});
+                  border: none;
+                  border-radius: 26px;
+                  box-shadow: 0 6px 18px rgba(0,0,0,.28);
+                  color: #fff;
+                  --primary-text-color: #fff;
+                  --secondary-text-color: rgba(255,255,255,.85);
+                  --mini-graph-icon-color: #fff;
+                }
+          - type: custom:mini-graph-card
+            name: Taverna
+            icon: mdi:thermometer-lines
+            entities:
+            - entity: sensor.taverna_temperatura
+              name: Temperatura
+              color: '#ffffff'
+              show_fill: true
+            - entity: sensor.taverna_umidita
+              name: Umidità
+              color: rgba(255,255,255,.55)
+              y_axis: secondary
+              show_fill: false
+            hours_to_show: 48
+            points_per_hour: 2
+            line_width: 3
+            smoothing: true
+            animate: true
+            height: 110
+            show:
+              legend: false
+              labels: false
+              points: false
+              extrema: true
+              average: true
+              fill: fade
+            card_mod:
+              style: |
+                {% set t = states('sensor.taverna_temperatura') | float(-99) %}
+                {% if t == -99 %}{% set g = '#37474f,#607d8b' %}
+                {% elif t < 12 %}{% set g = '#1565c0,#4fc3f7' %}
+                {% elif t < 18 %}{% set g = '#00838f,#4dd0e1' %}
+                {% elif t < 22 %}{% set g = '#f57f17,#ffb300' %}
+                {% elif t < 26 %}{% set g = '#e64a19,#ff8a65' %}
+                {% else %}{% set g = '#b71c1c,#ff5252' %}
+                {% endif %}
+                ha-card {
+                  background: linear-gradient(135deg, {{ g }});
+                  border: none;
+                  border-radius: 26px;
+                  box-shadow: 0 6px 18px rgba(0,0,0,.28);
+                  color: #fff;
+                  --primary-text-color: #fff;
+                  --secondary-text-color: rgba(255,255,255,.85);
+                  --mini-graph-icon-color: #fff;
+                }
+          - type: custom:mini-graph-card
+            name: Corridoio
+            icon: mdi:thermometer-lines
+            entities:
+            - entity: sensor.corridoio_temperatura
+              name: Temperatura
+              color: '#ffffff'
+              show_fill: true
+            - entity: sensor.corridoio_umidita
+              name: Umidità
+              color: rgba(255,255,255,.55)
+              y_axis: secondary
+              show_fill: false
+            hours_to_show: 48
+            points_per_hour: 2
+            line_width: 3
+            smoothing: true
+            animate: true
+            height: 110
+            show:
+              legend: false
+              labels: false
+              points: false
+              extrema: true
+              average: true
+              fill: fade
+            card_mod:
+              style: |
+                {% set t = states('sensor.corridoio_temperatura') | float(-99) %}
+                {% if t == -99 %}{% set g = '#37474f,#607d8b' %}
+                {% elif t < 12 %}{% set g = '#1565c0,#4fc3f7' %}
+                {% elif t < 18 %}{% set g = '#00838f,#4dd0e1' %}
+                {% elif t < 22 %}{% set g = '#f57f17,#ffb300' %}
+                {% elif t < 26 %}{% set g = '#e64a19,#ff8a65' %}
+                {% else %}{% set g = '#b71c1c,#ff5252' %}
+                {% endif %}
+                ha-card {
+                  background: linear-gradient(135deg, {{ g }});
+                  border: none;
+                  border-radius: 26px;
+                  box-shadow: 0 6px 18px rgba(0,0,0,.28);
+                  color: #fff;
+                  --primary-text-color: #fff;
+                  --secondary-text-color: rgba(255,255,255,.85);
+                  --mini-graph-icon-color: #fff;
+                }
+          card_mod:
+            style: |
+              #root {
+                grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)) !important;
+                gap: 12px !important;
+              }
+card_mod:
+  style:
+    mushroom-shape-icon$: |
+      .shape {
+      {% set t = states('sensor.esterno_temperatura') | float(0) %}
+      {% set rgb = '255,152,0' %}
+      {% set spd = 6 %}
+      {% set pct = [[(t + 5) / 40 * 100, 3] | max, 100] | min %}
+      {% set active = true %}
+        --icon-color: rgb({{ rgb }});
+        background: rgba({{ rgb }}, .16) !important;
+        box-shadow: 0 0 14px rgba({{ rgb }}, .55) !important;
+        {% if active %}animation: gl {{ spd }}s ease-in-out infinite;{% endif %}
+      }
+      @keyframes gl { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+    .: |
+      {% set t = states('sensor.esterno_temperatura') | float(0) %}
+      {% set rgb = '255,152,0' %}
+      {% set spd = 6 %}
+      {% set pct = [[(t + 5) / 40 * 100, 3] | max, 100] | min %}
+      {% set active = true %}
+      mushroom-shape-icon { --icon-size: 46px; }
+      ha-card {
+        position: relative;
+        overflow: hidden;
+        background: rgba(255,255,255,.07);
+        -webkit-backdrop-filter: blur(16px);
+        backdrop-filter: blur(16px);
+        border: 1px solid rgba({{ rgb }}, .5);
+        border-radius: 30px;
+        animation: neon 3.5s ease-in-out infinite;
+        --card-primary-font-size: 1.1rem;
+        --card-secondary-font-size: .78rem;
+      }
+      ha-card::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -60%;
+        width: 40%;
+        height: 100%;
+        background: linear-gradient(100deg, transparent, rgba(255,255,255,.18), transparent);
+        transform: skewX(-20deg);
+        animation: sheen 6s ease-in-out infinite;
+        pointer-events: none;
+      }
+      @keyframes sheen { 0%, 60% { left: -60%; } 100% { left: 130%; } }
+      @keyframes neon {
+        0%, 100% { box-shadow: 0 0 6px rgba({{ rgb }}, .25), inset 0 0 8px rgba({{ rgb }}, .08); }
+        50% { box-shadow: 0 0 20px rgba({{ rgb }}, .6), inset 0 0 14px rgba({{ rgb }}, .18); }
+      }
