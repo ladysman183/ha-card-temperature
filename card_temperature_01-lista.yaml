@@ -1,0 +1,202 @@
+# =====================================================================
+#  TEMPERATURE DI CASA · stile LISTA
+#  tutti i sensori in una lista: temperatura, umidità e batteria + grafico 24 ore di tutti
+#  di Ladysman183 - gratis su github.com/ladysman183/ha-card-temperature
+#
+#  Requisiti HACS: Mushroom, button-card, card-mod, browser_mod, mini-graph-card
+#
+#  COSA CAMBIARE (Cmd/Ctrl + F nell'editor -> "Sostituisci tutto"):
+#   - sensor.esterno_temperatura       -> la tua temperatura esterna
+#   - sensor.portico_                  -> il "nome" dei tuoi sensori, es. sensor.salotto_
+#     (idem per veranda_, ingresso_, caldaia_, quadro_elettrico_,
+#      giardino_, taverna_, corridoio_)
+#     ogni stanza ha _temperatura, _umidita, _batteria
+#   - i nomi delle stanze (Portico, Veranda, Ingresso...) -> i nomi delle tue stanze
+#  Se un sensore non ha umidita' o batteria, la card lo mostra vuoto.
+# =====================================================================
+type: custom:mushroom-template-card
+primary: Temperatura
+secondary: Esterno {{ states('sensor.esterno_temperatura') | float(0) | round(1) }} °C
+icon: mdi:home-thermometer
+icon_color: orange
+tap_action:
+  action: fire-dom-event
+  browser_mod:
+    service: browser_mod.popup
+    data:
+      title: Temperatura
+      size: wide
+      dismissable: true
+      style: |
+        --popup-border-radius: 28px;
+        --primary-text-color: #fff;
+        --secondary-text-color: #cfd8dc;
+      card_mod:
+        style:
+          ha-dialog$: |
+            :host {
+              --ha-dialog-surface-background: rgba(38,40,46,.96);
+              --ha-card-background: transparent;
+              --mdc-theme-surface: rgba(38,40,46,.96);
+              --popup-background-color: rgba(38,40,46,.96);
+              --primary-text-color: #fff;
+              --secondary-text-color: #cfd8dc;
+              --ha-dialog-scrim-backdrop-filter: blur(8px);
+              color: #fff;
+            }
+            .mdc-dialog__surface, .mdc-dialog .mdc-dialog__surface {
+              background-color: rgba(38,40,46,.96) !important;
+            }
+      content:
+        type: vertical-stack
+        cards:
+        - type: custom:button-card
+          show_icon: false
+          show_name: false
+          show_state: false
+          triggers_update: all
+          tap_action:
+            action: none
+          styles:
+            card:
+            - background: transparent
+            - box-shadow: none
+            - border: none
+            - padding: 0
+            grid:
+            - grid-template-areas: '"g"'
+            - grid-template-columns: minmax(0,1fr)
+            custom_fields:
+              g:
+              - grid-area: g
+          custom_fields:
+            g: |
+              [[[
+                const S = [
+                  {n:'Esterno', t:'sensor.esterno_temperatura'},
+                  {n:'Portico', t:'sensor.portico_temperatura', h:'sensor.portico_umidita', b:'sensor.portico_batteria'},
+                  {n:'Veranda', t:'sensor.veranda_temperatura', h:'sensor.veranda_umidita', b:'sensor.veranda_batteria'},
+                  {n:'Ingresso', t:'sensor.ingresso_temperatura', h:'sensor.ingresso_umidita', b:'sensor.ingresso_batteria'},
+                  {n:'Caldaia', t:'sensor.caldaia_temperatura', h:'sensor.caldaia_umidita', b:'sensor.caldaia_batteria'},
+                  {n:'Quadro elettrico', t:'sensor.quadro_elettrico_temperatura', h:'sensor.quadro_elettrico_umidita', b:'sensor.quadro_elettrico_batteria'},
+                  {n:'Giardino', t:'sensor.giardino_temperatura', h:'sensor.giardino_umidita', b:'sensor.giardino_batteria'},
+                  {n:'Taverna', t:'sensor.taverna_temperatura', h:'sensor.taverna_umidita', b:'sensor.taverna_batteria'},
+                  {n:'Corridoio', t:'sensor.corridoio_temperatura', h:'sensor.corridoio_umidita', b:'sensor.corridoio_batteria'}
+                ];
+                const v = id => { const s = id ? states[id] : null; if (!s || ['unavailable','unknown'].includes(s.state)) return null; const n = parseFloat(s.state); return isNaN(n) ? null : n; };
+                const col = t => t < 12 ? '33,150,243' : t < 18 ? '0,188,212' : t < 22 ? '255,193,7' : t < 26 ? '255,112,67' : '244,67,54';
+                const bc = b => b <= 20 ? '244,67,54' : b <= 50 ? '255,193,7' : '76,175,80';
+                const more = id => `this.dispatchEvent(new CustomEvent('hass-more-info',{detail:{entityId:'${id}'},bubbles:true,composed:true}))`;
+                return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px">` + S.map(x => {
+                  const t = v(x.t), h = v(x.h), b = v(x.b);
+                  const c = t === null ? '120,120,120' : col(t);
+                  const p = t === null ? 0 : Math.max(4, Math.min(100, (t + 5) / 40 * 100));
+                  return `<div onclick="${more(x.t)}" style="cursor:pointer;display:flex;align-items:center;gap:12px;padding:12px;border-radius:20px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.10);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)">
+                    <div style="flex:none;width:58px;height:58px;border-radius:50%;background:conic-gradient(rgb(${c}) ${p}%,rgba(255,255,255,.08) 0);display:grid;place-items:center;box-shadow:0 0 14px rgba(${c},.45);animation:tb 3.2s ease-in-out infinite">
+                      <div style="width:46px;height:46px;border-radius:50%;background:#1b1d22;display:grid;place-items:center;color:rgb(${c});font-weight:600;font-size:14px">${t === null ? 'n.d.' : t.toFixed(1)}</div>
+                    </div>
+                    <div style="min-width:0;line-height:1.35;color:#fff">
+                      <div style="font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${x.n}</div>
+                      <div style="font-size:12px;color:#b0bec5">${h === null ? '&nbsp;' : '💧 ' + h.toFixed(0) + '%'}</div>
+                      <div style="font-size:12px;color:${b === null ? 'transparent' : 'rgb(' + bc(b) + ')'}">${b === null ? '&nbsp;' : '🔋 ' + b.toFixed(0) + '%'}</div>
+                    </div></div>`;
+                }).join('') + `</div>`;
+              ]]]
+          extra_styles: |
+            @keyframes tb { 0%,100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+        - type: custom:mini-graph-card
+          name: Andamento 24 ore
+          hours_to_show: 24
+          points_per_hour: 2
+          line_width: 3
+          smoothing: true
+          animate: true
+          show:
+            legend: true
+            fill: fade
+            points: false
+            icon: false
+            labels: false
+          entities:
+          - entity: sensor.esterno_temperatura
+            name: Esterno
+          - entity: sensor.portico_temperatura
+            name: Portico
+          - entity: sensor.veranda_temperatura
+            name: Veranda
+          - entity: sensor.ingresso_temperatura
+            name: Ingresso
+          - entity: sensor.caldaia_temperatura
+            name: Caldaia
+          - entity: sensor.quadro_elettrico_temperatura
+            name: Quadro elettrico
+          - entity: sensor.giardino_temperatura
+            name: Giardino
+          - entity: sensor.taverna_temperatura
+            name: Taverna
+          - entity: sensor.corridoio_temperatura
+            name: Corridoio
+          card_mod:
+            style: |
+              ha-card {
+                background: rgba(255,255,255,.07);
+                border: 1px solid rgba(255,255,255,.10);
+                border-radius: 20px;
+                box-shadow: none;
+                -webkit-backdrop-filter: blur(12px);
+                backdrop-filter: blur(12px);
+                color: #fff;
+                --primary-text-color: #fff;
+                --secondary-text-color: #cfd8dc;
+              }
+card_mod:
+  style:
+    mushroom-shape-icon$: |
+      .shape {
+      {% set t = states('sensor.esterno_temperatura') | float(0) %}
+      {% set rgb = '255,152,0' %}
+      {% set spd = 6 %}
+      {% set pct = [[(t + 5) / 40 * 100, 3] | max, 100] | min %}
+      {% set active = true %}
+        --icon-color: rgb({{ rgb }});
+        background: rgba({{ rgb }}, .16) !important;
+        box-shadow: 0 0 14px rgba({{ rgb }}, .55) !important;
+        {% if active %}animation: gl {{ spd }}s ease-in-out infinite;{% endif %}
+      }
+      @keyframes gl { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+    .: |
+      {% set t = states('sensor.esterno_temperatura') | float(0) %}
+      {% set rgb = '255,152,0' %}
+      {% set spd = 6 %}
+      {% set pct = [[(t + 5) / 40 * 100, 3] | max, 100] | min %}
+      {% set active = true %}
+      mushroom-shape-icon { --icon-size: 46px; }
+      ha-card {
+        position: relative;
+        overflow: hidden;
+        background: rgba(255,255,255,.07);
+        -webkit-backdrop-filter: blur(16px);
+        backdrop-filter: blur(16px);
+        border: 1px solid rgba({{ rgb }}, .5);
+        border-radius: 30px;
+        animation: neon 3.5s ease-in-out infinite;
+        --card-primary-font-size: 1.1rem;
+        --card-secondary-font-size: .78rem;
+      }
+      ha-card::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -60%;
+        width: 40%;
+        height: 100%;
+        background: linear-gradient(100deg, transparent, rgba(255,255,255,.18), transparent);
+        transform: skewX(-20deg);
+        animation: sheen 6s ease-in-out infinite;
+        pointer-events: none;
+      }
+      @keyframes sheen { 0%, 60% { left: -60%; } 100% { left: 130%; } }
+      @keyframes neon {
+        0%, 100% { box-shadow: 0 0 6px rgba({{ rgb }}, .25), inset 0 0 8px rgba({{ rgb }}, .08); }
+        50% { box-shadow: 0 0 20px rgba({{ rgb }}, .6), inset 0 0 14px rgba({{ rgb }}, .18); }
+      }
