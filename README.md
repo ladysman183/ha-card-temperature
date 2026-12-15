@@ -84,6 +84,7 @@ E naturalmente i tuoi **sensori di temperatura** (Zigbee, Wi-Fi, meteo…). Umid
 ---
 
 ## 🔗 Altri progetti
+- 📬 [Cassetta della posta smart](https://github.com/ladysman183/ha-card-posta): sai subito quando arriva la posta
 - 🔥 [Card animate](https://github.com/ladysman183/ha-card-animate): pompa di calore, caldaia, piano cottura, aspiratore
 - 📆 [Calendario e promemoria](https://github.com/ladysman183/ha-calendario-promemoria)
 - 🗑️ [Card raccolta differenziata](https://github.com/ladysman183/ha-card-spazzatura)
